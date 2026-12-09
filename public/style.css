@@ -663,6 +663,17 @@ form.inline{display:inline}
   .footer-inner{grid-template-columns:1fr}
   .main{padding:20px 16px 40px}
   .section{padding:44px 0}
+
+  /* الهيدر على الموبايل: سطر واحد للاسم وزرار واحد */
+  .header-inner{height:60px; gap:10px}
+  .brand{gap:8px; min-width:0}
+  .brand-text{min-width:0}
+  .brand-text strong{font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; max-width:44vw}
+  .brand-text small{display:none}
+  .brand svg,.brand img{flex:none}
+  .hide-mobile{display:none !important}
+  .header-actions{gap:6px}
+  .header-actions .btn-sm{padding:8px 13px; font-size:13px; white-space:nowrap}
 }
 @media print{
   .site-header,.sidebar,.site-footer,.cta-band{display:none}
