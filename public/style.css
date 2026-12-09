@@ -680,13 +680,15 @@ form.inline{display:inline}
   .shell{min-width:0}
   .main,.content{min-width:0}
   .sidebar{width:100%; padding:16px 12px; gap:12px}
-  .side-nav{width:100%; flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; margin-top:0}
-  .side-nav a{flex:0 0 auto; white-space:nowrap}
+  .side-nav{width:100%; display:flex; flex-wrap:wrap; gap:6px; overflow:visible; padding-bottom:0; margin-top:0}
+  .side-nav a{flex:0 1 auto; white-space:nowrap; padding:8px 10px; font-size:13px}
   .brand-side{padding:0 4px 6px}
   .card,.panel,.stat-card,.buy-card,.outline-card{min-width:0}
   .table{font-size:12.5px}
   .table th{padding:8px 6px; font-size:12px}
   .table td{padding:9px 6px}
+  .table{display:block; width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; white-space:nowrap}
+  .table th,.table td{white-space:nowrap}
   .table .clip{max-width:130px}
   .steps-bar{flex-direction:column; gap:10px; padding:14px}
   .stp{font-size:13.5px}
