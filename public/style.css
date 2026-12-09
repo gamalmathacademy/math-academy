@@ -674,6 +674,23 @@ form.inline{display:inline}
   .hide-mobile{display:none !important}
   .header-actions{gap:6px}
   .header-actions .btn-sm{padding:8px 13px; font-size:13px; white-space:nowrap}
+
+  /* منع أي خروج أفقي على الموبايل */
+  html,body{max-width:100%; overflow-x:hidden}
+  .shell{min-width:0}
+  .main,.content{min-width:0}
+  .sidebar{width:100%; padding:16px 12px; gap:12px}
+  .side-nav{width:100%; flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; margin-top:0}
+  .side-nav a{flex:0 0 auto; white-space:nowrap}
+  .brand-side{padding:0 4px 6px}
+  .card,.panel,.stat-card,.buy-card,.outline-card{min-width:0}
+  .table{font-size:12.5px}
+  .table th{padding:8px 6px; font-size:12px}
+  .table td{padding:9px 6px}
+  .table .clip{max-width:130px}
+  .steps-bar{flex-direction:column; gap:10px; padding:14px}
+  .stp{font-size:13.5px}
+  .stp > span{width:26px; height:26px; font-size:12px}
 }
 @media print{
   .site-header,.sidebar,.site-footer,.cta-band{display:none}
