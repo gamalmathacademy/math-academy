@@ -1,13 +1,12 @@
 {
   "name": "math-academy",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
-  "postStartCommand": "nohup npm start > /tmp/app.log 2>&1 &",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": { "version": "latest" }
+  },
+  "postStartCommand": "cd /workspaces/math-academy && (PORT=10000 nohup node --experimental-sqlite --no-warnings server.js > /tmp/app.log 2>&1 &)",
   "forwardPorts": [10000],
   "portsAttributes": {
-    "10000": {
-      "label": "math-academy",
-      "visibility": "public",
-      "onAutoForward": "notify"
-    }
+    "10000": { "label": "math-academy", "visibility": "public", "onAutoForward": "notify" }
   }
 }
