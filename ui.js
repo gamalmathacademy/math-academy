@@ -130,7 +130,7 @@ function publicHeader(user, active) {
       ${user
         ? `<a class="btn btn-ghost btn-sm" href="${user.role === 'teacher' ? '/admin' : '/app'}">لوحتي</a>
            <form method="post" action="/logout" class="inline"><button class="btn btn-outline btn-sm">خروج</button></form>`
-        : `<a class="btn btn-ghost btn-sm" href="/login">تسجيل الدخول</a>
+        : `<a class="btn btn-ghost btn-sm hide-mobile" href="/login">تسجيل الدخول</a>
            <a class="btn btn-primary btn-sm" href="/signup">ابدأ الآن</a>`}
     </div>
   </div>
