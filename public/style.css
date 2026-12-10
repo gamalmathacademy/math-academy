@@ -660,12 +660,11 @@ form.inline{display:inline}
 
 /* اختيار نوع الاشتراك في صفحة الدفع */
 .plan-choice{display:grid; gap:12px}
-.choice-card{position:relative; border:1px solid var(--line); border-radius:var(--r); padding:14px 16px; background:#fbfcff; display:grid; gap:2px}
+.choice-card{position:relative; border:1px solid var(--line); border-radius:var(--r); padding:14px 16px; background:#fbfcff; display:grid; grid-template-columns:1fr auto; column-gap:14px; align-items:center}
 .choice-card.is-picked{border-color:var(--brand-2); background:#f2f6ff}
-.choice-card strong{font-size:14.5px}
-.choice-card small{color:var(--muted); font-size:12.5px}
-.choice-price{position:absolute; inset-inline-start:16px; top:14px; font-weight:900; color:var(--brand); font-size:15px}
-.choice-card{padding-inline-start:16px; padding-inline-end:96px}
+.choice-card strong{grid-column:1; grid-row:1; font-size:14.5px}
+.choice-card small{grid-column:1; grid-row:2; color:var(--muted); font-size:12.5px}
+.choice-price{grid-column:2; grid-row:1 / span 2; font-weight:900; color:var(--brand); font-size:16px; white-space:nowrap}
 .choice-actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:6px}
 .choice-actions .btn{flex:1 1 220px}
 .buy-alt{display:flex; align-items:center; gap:6px; justify-content:center; font-size:13px; color:var(--muted); margin:10px 0 0; flex-wrap:wrap}
@@ -692,8 +691,8 @@ form.inline{display:inline}
 }
 @media (max-width:720px){
   .plan-price strong{font-size:28px}
-  .choice-card{padding-inline-end:16px}
-  .choice-price{position:static; display:block; margin-top:4px}
+  .choice-card{grid-template-columns:1fr}
+  .choice-price{grid-column:1; grid-row:3; margin-top:4px}
   .choice-actions .btn{flex:1 1 100%}
   .pay-detail{flex-wrap:wrap}
 }

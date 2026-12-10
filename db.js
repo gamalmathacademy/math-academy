@@ -382,7 +382,16 @@ function ensureContent() {
   // الكورسات القديمة تفضل معروضة كنماذج تجريبية (محتواها مختصر)
   db.prepare("UPDATE courses SET is_demo=1 WHERE id IN ('c_1','c_2','c_3','c_4','c_5','c_6')").run();
 
-  const exists = db.prepare('SELECT 1 FROM courses WHERE id=?').get(COURSE.id);
+  /* نسخة المحتوى: لو المحتوى اتغيّر في الكود بنعيد بناء الكورس في قاعدة البيانات */
+  const CONTENT_VERSION = '2';
+  const fresh = getSetting('content_version') === CONTENT_VERSION;
+  if (!fresh) {
+    db.prepare('DELETE FROM exercises WHERE lesson_id IN (SELECT id FROM lessons WHERE course_id=?)').run(COURSE.id);
+    db.prepare('DELETE FROM progress WHERE course_id=?').run(COURSE.id);
+    db.prepare('DELETE FROM lessons WHERE course_id=?').run(COURSE.id);
+    db.prepare('DELETE FROM courses WHERE id=?').run(COURSE.id);
+  }
+  const exists = fresh && db.prepare('SELECT 1 FROM courses WHERE id=?').get(COURSE.id);
   if (!exists) {
     db.prepare(`INSERT INTO courses(id,stage,grade,title,subtitle,description,price,old_price,hours,access_days,color,published,position,created_at,is_demo)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`)
@@ -401,6 +410,7 @@ function ensureContent() {
             ex.type === 'mcq' ? JSON.stringify(ex.options) : null, answer, ex.explanation || null);
       });
     });
+    setSetting('content_version', CONTENT_VERSION);
   }
 
   if (!db.prepare('SELECT 1 FROM courses WHERE id=?').get(PLAN_ID)) {
