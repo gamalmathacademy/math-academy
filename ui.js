@@ -123,6 +123,7 @@ function publicHeader(user, active) {
     <nav class="site-nav">
       ${link('/', 'الرئيسية', 'home')}
       ${link('/courses', 'الكورسات', 'courses')}
+      ${link('/pricing', 'الأسعار', 'pricing')}
       ${link('/#teacher', 'عن المدرس', 'teacher')}
       ${link('/#how', 'كيف تبدأ', 'how')}
     </nav>

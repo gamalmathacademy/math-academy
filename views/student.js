@@ -179,92 +179,152 @@ function accountPage({ user, stats }) {
   return studentShell({ user, title: 'حسابي', active: 'account', content });
 }
 
-/* ------------------------- صفحة الدفع (Placeholder) ------------------------- */
-function checkoutPage({ user, course, methods, request, paymentsEnabled }) {
+/* ------------------------- صفحة إتمام الاشتراك ------------------------- */
+function checkoutPage({ user, course, plan, isPlan, methods, paymentsEnabled, pay }) {
+  const planPrice = plan ? plan.price : 0;
   const content = h`
 <div class="checkout-grid">
   <div class="checkout-main">
     <div class="steps-bar">
-      <div class="stp done"><span>1</span><div><strong>اختيار الكورس</strong><small>${course.title}</small></div></div>
-      <div class="stp active"><span>2</span><div><strong>الدفع</strong><small>هيتفعّل قريبًا</small></div></div>
+      <div class="stp done"><span>1</span><div><strong>اختيار الاشتراك</strong><small>${isPlan ? 'اشتراك شهري' : course.title}</small></div></div>
+      <div class="stp active"><span>2</span><div><strong>التحويل</strong><small>تحويل ثم رفع إيصال</small></div></div>
       <div class="stp"><span>3</span><div><strong>تفعيل الاشتراك</strong><small>بموافقة المدرس</small></div></div>
     </div>
 
-    <div class="card">
-      <div class="card-head"><h2>اختار طريقة الدفع</h2><span class="chip chip-soon">قريبًا</span></div>
-      <div class="method-list">
-        ${methods.map((m) => h`
-          <label class="method is-disabled">
-            <span class="method-ico">${icon(m.icon)}</span>
-            <div class="method-info">
-              <strong>${m.label}</strong>
-              <small>${m.note}</small>
-            </div>
-            <span class="method-flag">قريبًا</span>
-            <input type="radio" name="method" value="${m.id}" disabled>
-          </label>`)}
+    <form method="post" action="/checkout/${course.id}" class="stack">
+      <div class="card">
+        <div class="card-head"><h2>نوع الاشتراك</h2><span class="muted">اختار واحد</span></div>
+        <div class="plan-choice">
+          ${isPlan ? h`
+          <div class="choice-card is-picked">
+            <strong>الاشتراك الشهري — كل الكورسات</strong>
+            <small>30 يومًا من التفعيل تفتح كل الكورسات المنشورة</small>
+            <span class="choice-price">${fmtEGP(planPrice)}</span>
+          </div>` : h`
+          <div class="choice-card is-picked">
+            <strong>${course.title}</strong>
+            <small>${course.grade} · ${course.lesson_count} درس · وصول ${course.access_days} يوم</small>
+            <span class="choice-price">${fmtEGP(course.price)}</span>
+          </div>
+          ${plan ? h`
+          <div class="choice-card">
+            <strong>الاشتراك الشهري — كل الكورسات</strong>
+            <small>30 يومًا تفتح كل كورسات المنصة، مش كورس واحد</small>
+            <span class="choice-price">${fmtEGP(planPrice)}</span>
+          </div>` : ''}`}
+        </div>
       </div>
-      <div class="alert alert-info mt-16">
-        ${icon('info')}
-        <span>الدفع الإلكتروني لسه مش متفعّل. الطلب اللي هتبعته دلوقتي بيوصل للمدرس، وهو بيفعّل الاشتراك من لوحة التحكم. مفيش أي مبلغ هيتخصم منك الآن.</span>
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="card-head"><h2>ملاحظات للطلب</h2></div>
-      <form method="post" action="/checkout/${course.id}" class="stack">
+      <div class="card">
+        <div class="card-head"><h2>طريقة التحويل</h2><span class="chip chip-soon">الدفع المباشر قريبًا</span></div>
+        <div class="method-list">
+          ${methods.map((m) => h`
+            <div class="method is-disabled">
+              <span class="method-ico">${icon(m.icon)}</span>
+              <div class="method-info"><strong>${m.label}</strong><small>${m.note}</small></div>
+              <span class="method-flag">قريبًا</span>
+            </div>`)}
+        </div>
+        <div class="alert alert-info mt-16">
+          ${icon('info')}
+          <span>الدفع المباشر لسه مش متفعّل. الطلب بيتحول للمدرس مع إيصال التحويل، وهو بيفعّل الاشتراك من لوحة التحكم. مفيش أي مبلغ هيتخصم منك من غير تحويل إنت بتعمله بنفسك.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>ملاحظات للطلب</h2></div>
         <label class="field"><span>ملاحظة للأستاذ (اختياري)</span>
-          <textarea name="note" rows="3" placeholder="مثال: محتاج أبدأ من أول درس، أو عندي امتحان قريب."></textarea>
+          <textarea name="note" rows="2" placeholder="مثال: محتاج أبدأ من أول درس، أو عندي امتحان قريب."></textarea>
         </label>
-        <button class="btn btn-primary btn-lg btn-block">${icon('check')} ابعت طلب الاشتراك</button>
-        <p class="center muted small">بالضغط على الزر أنت بتطلب من المدرس تفعيل الكورس لحسابك.</p>
-      </form>
-    </div>
+        <div class="choice-actions">
+          <button class="btn btn-primary btn-lg" name="target" value="${isPlan ? 'monthly' : 'course'}">
+            ${icon('check')} ${isPlan ? 'اطلب الاشتراك الشهري' : 'اطلب الكورس'} — ${fmtEGP(isPlan ? planPrice : course.price)}
+          </button>
+          ${!isPlan && plan
+            ? h`<button class="btn btn-outline btn-lg" name="target" value="monthly">${icon('money')} اطلب الاشتراك الشهري — ${fmtEGP(planPrice)}</button>`
+            : ''}
+        </div>
+        <p class="center muted small mt-8">بعد ما تبعت الطلب هتلاقي صفحة فيها بيانات التحويل ورفع الإيصال.</p>
+      </div>
+    </form>
   </div>
 
   <aside class="checkout-side">
     <div class="card summary">
       <div class="summary-cover" style="--c:${course.color}">
-        <span class="stage-badge">${course.stage} · ${course.grade}</span>
-        <span class="course-glyph">${course.stage === 'ثانوي' ? '∫' : '√'}</span>
+        <span class="stage-badge">${isPlan ? 'كل المراحل' : `${course.stage} · ${course.grade}`}</span>
+        <span class="course-glyph">${isPlan ? '∑' : course.stage === 'ثانوي' ? '∫' : '√'}</span>
       </div>
-      <h3>${course.title}</h3>
+      <h3>${isPlan ? 'الاشتراك الشهري' : course.title}</h3>
       <ul class="summary-list">
-        <li><span>سعر الكورس</span><strong>${fmtEGP(course.price)}</strong></li>
-        ${course.old_price ? h`<li class="muted"><span>السعر قبل الخصم</span><s>${fmtEGP(course.old_price)}</s></li>` : ''}
-        <li><span>مدة الوصول</span><strong>${course.access_days} يوم</strong></li>
-        <li><span>عدد الدروس</span><strong>${course.lesson_count} درس</strong></li>
-        <li class="total"><span>المطلوب دفعه</span><strong>${fmtEGP(0)}</strong></li>
+        <li><span>${isPlan ? 'سعر الاشتراك الشهري' : 'سعر الكورس'}</span><strong>${fmtEGP(isPlan ? planPrice : course.price)}</strong></li>
+        ${(isPlan ? plan : course).old_price ? h`<li class="muted"><span>السعر قبل الخصم</span><s>${fmtEGP((isPlan ? plan : course).old_price)}</s></li>` : ''}
+        <li><span>مدة الوصول</span><strong>${(isPlan ? plan : course).access_days} يوم</strong></li>
+        ${isPlan ? '' : h`<li><span>عدد الدروس</span><strong>${course.lesson_count} درس</strong></li>`}
+        <li class="total"><span>المطلوب تحويله</span><strong>${fmtEGP(isPlan ? planPrice : course.price)}</strong></li>
       </ul>
-      <p class="muted small">المبلغ ده هو سعر الكورس بعد تفعيل الدفع. حاليًا الطلب مجاني وبيتحول لموافقة المدرس.</p>
+      <p class="muted small">التحويل بيتم من بره المنصة، وبعدها ترفع الإيصال على صفحة الطلب.</p>
     </div>
   </aside>
 </div>`;
-  return studentShell({ user, title: 'إتمام الاشتراك', subtitle: 'خطوة الدفع جاهزة في التصميم ومحتاجة تفعيل بوابة الدفع.', active: 'courses', content });
+  return studentShell({ user, title: 'إتمام الاشتراك', subtitle: 'اختار الاشتراك، حوّل المبلغ، وارفع الإيصال.', active: 'courses', content });
 }
 
-/* ------------------------- صفحة الطلب ------------------------- */
-function requestPage({ user, request, course, statusAr }) {
+/* ------------------------- صفحة الطلب + رفع الإيصال ------------------------- */
+function requestPage({ user, request, course, statusAr, methods, pay }) {
+  const amount = course ? course.price : 0;
+  const isPlan = course && course.id === 'plan_monthly';
+  const hasProof = !!request.proof_at;
   const content = h`
-<div class="card center-card">
-  <span class="big-ico ${request.status}">${request.status === 'requested' ? icon('clock') : request.status === 'approved' ? icon('check') : icon('x')}</span>
-  <h2>${statusAr}</h2>
-  <p class="muted">${request.status === 'requested'
-    ? 'طلبك وصل للأستاذ جمال. أول ما يفعّل الاشتراك هتلاقي الكورس مفتوح في «كورساتي».'
-    : request.status === 'approved' ? 'الاشتراك اتفعّل، تقدر تبدأ من أول درس دلوقتي.' : 'الطلب اترفض. تقدر تكلم الأستاذ على 0100 123 4567.'}</p>
-  <dl class="kv kv-center">
-    <dt>الكورس</dt><dd>${course.title}</dd>
-    <dt>تاريخ الطلب</dt><dd>${fmtDate(request.created_at)}</dd>
-    <dt>حالة الطلب</dt><dd>${statusAr}</dd>
-  </dl>
-  <div class="center-actions">
-    ${request.status === 'approved'
-      ? h`<a class="btn btn-primary" href="/app/courses">ابدأ الكورس</a>`
-      : h`<a class="btn btn-outline" href="/courses">تصفح كورسات تانية</a>`}
-    <a class="btn btn-ghost" href="/app">لوحتي</a>
+<div class="grid-2 request-grid">
+  <div class="card">
+    <span class="big-ico ${request.status}">${request.status === 'requested' ? icon('clock') : request.status === 'approved' ? icon('check') : icon('x')}</span>
+    <h2>${statusAr}</h2>
+    <p class="muted">${request.status === 'requested'
+      ? (hasProof
+        ? 'استلمنا إيصال التحويل، والأستاذ بيراجعه دلوقتي. أول ما يفعّل الاشتراك هتلاقي الكورس مفتوح في «كورساتي».'
+        : 'طلبك وصل للأستاذ. حوّل المبلغ وارفع الإيصال عشان يتفعّل اشتراكك بسرعة.')
+      : request.status === 'approved' ? 'الاشتراك اتفعّل، تقدر تبدأ من أول درس دلوقتي.' : 'الطلب اترفض. تقدر تكلم الأستاذ على ' + (pay.phone || '—') + '.'}</p>
+    <dl class="kv kv-center">
+      <dt>الاشتراك</dt><dd>${isPlan ? 'اشتراك شهري — كل الكورسات' : (course ? course.title : '—')}</dd>
+      <dt>المبلغ</dt><dd>${fmtEGP(amount)}</dd>
+      <dt>تاريخ الطلب</dt><dd>${fmtDate(request.created_at)}</dd>
+      <dt>حالة الطلب</dt><dd>${statusAr}</dd>
+      ${request.proof_ref ? h`<dt>رقم عملية التحويل</dt><dd>${request.proof_ref}</dd>` : ''}
+      ${hasProof ? h`<dt>الإيصال</dt><dd><a class="link-more" href="/requests/${request.id}/receipt">${icon('eye')} شوف الإيصال المرفوع</a></dd>` : ''}
+    </dl>
+    <div class="center-actions">
+      ${request.status === 'approved'
+        ? h`<a class="btn btn-primary" href="/app/courses">ابدأ الكورس</a>`
+        : h`<a class="btn btn-outline" href="/courses">تصفح كورسات تانية</a>`}
+      <a class="btn btn-ghost" href="/app">لوحتي</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>${hasProof ? 'استبدل الإيصال' : 'حوّل المبلغ وارفع الإيصال'}</h2><span class="muted">${fmtEGP(amount)}</span></div>
+    <div class="pay-details">
+      <div class="pay-detail"><span>${icon('wallet')} فودافون كاش</span><strong dir="ltr">${pay.vodafone || '—'}</strong></div>
+      <div class="pay-detail"><span>${icon('bank')} إنستاباي</span><strong dir="ltr">${pay.instapay || '—'}</strong></div>
+      <div class="pay-detail"><span>${icon('card')} تحويل بنكي</span><strong>${pay.bank || '—'}</strong></div>
+    </div>
+    <p class="muted small">حوّل ${fmtEGP(amount)} على أي وسيلة من اللي فوق، وبعد التحويل ارفع صورة الإيصال هنا واكتب رقم العملية. رقم التحويل بيساعد الأستاذ يراجع بسرعة.</p>
+    <form method="post" action="/requests/${request.id}/proof" enctype="multipart/form-data" class="stack mt-16">
+      <label class="field"><span>وسيلة التحويل</span>
+        <select name="method">
+          ${methods.map((m) => h`<option value="${m.id}" ${request.method === m.id ? 'selected' : ''}>${m.label}</option>`)}
+        </select>
+      </label>
+      <label class="field"><span>رقم عملية التحويل (اختياري)</span><input name="ref" value="${request.proof_ref || ''}" placeholder="مثال: 8734219"></label>
+      <label class="field upload-field"><span>صورة الإيصال (PNG / JPG / PDF)</span>
+        <input type="file" name="receipt" accept="image/png,image/jpeg,image/webp,application/pdf">
+      </label>
+      <button class="btn btn-primary btn-block">${icon('upload')} ${hasProof ? 'استبدل الإيصال' : 'ارفع الإيصال'}</button>
+    </form>
+    <div class="alert alert-warn mt-16">${icon('info')}<span>الإيصال بيوصل للمدرس بس، ومش بيتعرض لأي طالب تاني.</span></div>
   </div>
 </div>`;
-  return studentShell({ user, title: 'طلب الاشتراك', active: 'courses', content });
+  return studentShell({ user, title: 'طلب الاشتراك', subtitle: 'حوّل المبلغ وارفع الإيصال، والأستاذ يفعّل اشتراكك.', active: 'courses', content });
 }
 
 /* ------------------------- صفحة الدرس ------------------------- */

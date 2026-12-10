@@ -16,6 +16,7 @@ function courseCard(c) {
       <span>${icon('clock')} ${c.hours} ساعة</span>
       <span>${icon('award')} شهادة إتمام</span>
     </div>
+    ${c.is_demo ? h`<span class="chip chip-demo">نموذج تجريبي</span>` : ''}
     <div class="course-foot">
       <div class="price"><strong>${fmtEGP(c.price)}</strong>${c.old_price ? h`<s>${fmtEGP(c.old_price)}</s>` : ''}</div>
       <a class="btn btn-primary btn-sm" href="/courses/${c.id}">التفاصيل ${icon('arrowLeft')}</a>
@@ -219,7 +220,7 @@ ${publicFooter()}`;
 }
 
 /* ------------------------- صفحة الكورس ------------------------- */
-function coursePage({ user, course, lessons, enrolled, request, teacher }) {
+function coursePage({ user, course, lessons, enrolled, request, teacher, plan }) {
   const body = h`
 ${publicHeader(user, 'courses')}
 <main>
@@ -256,6 +257,12 @@ ${publicHeader(user, 'courses')}
             : user
               ? h`<a class="btn btn-primary btn-block btn-lg" href="/checkout/${course.id}">اطلب الاشتراك ${icon('arrowLeft')}</a>`
               : h`<a class="btn btn-primary btn-block btn-lg" href="/login?next=/checkout/${course.id}">سجّل الدخول واطلب الاشتراك</a>`}
+        ${lessons.some((l) => l.is_free)
+          ? h`<a class="btn btn-ghost btn-block mt-8" href="/preview/${(lessons.find((l) => l.is_free) || {}).id}">${icon('play')} جرّب أول درس مجانًا</a>`
+          : ''}
+        ${plan && !enrolled
+          ? h`<p class="buy-alt">${icon('money')} أو <a href="/checkout/${plan.id}">اشتراك شهري بـ ${fmtEGP(plan.price)}</a> يفتح كل الكورسات</p>`
+          : ''}
         <ul class="buy-list">
           <li>${icon('check')} كل الدروس والتمارين</li>
           <li>${icon('check')} تصحيح فوري لكل تمرين</li>
@@ -376,4 +383,106 @@ ${publicFooter()}`;
   return doc({ title, body });
 }
 
-module.exports = { landing, coursesPage, coursePage, authPage, messagePage, courseCard };
+
+/* ------------------------- صفحة الأسعار والاشتراك ------------------------- */
+function pricingPage({ user, courses, plan, methods, paymentsEnabled, pay }) {
+  const minPrice = courses.length ? Math.min.apply(null, courses.map((c) => c.price)) : 0;
+  const startHref = (id) => (user ? `/checkout/${id}` : `/login?next=/checkout/${id}`);
+  const body = h`
+${publicHeader(user, 'pricing')}
+<main>
+  <section class="page-head">
+    <div class="container">
+      <span class="eyebrow">الأسعار والاشتراك</span>
+      <h1>اختار الطريقة اللي تناسبك</h1>
+      <p>كورس واحد بسعره، أو اشتراك شهري يفتح كل الكورسات. الدفع حاليًا بتحويل ثم رفع إيصال، والأستاذ يفعّل الاشتراك بنفسه.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="plan-grid">
+        <article class="plan-card">
+          <h2>كورس واحد</h2>
+          <p class="muted">تدفع مرة واحدة وتفتح كورس واحد لمدة ${courses[0] ? courses[0].access_days : 180} يوم.</p>
+          <div class="plan-price"><strong>${fmtEGP(minPrice)}</strong><span>يبدأ من</span></div>
+          <ul class="plan-list">
+            <li>${icon('check')} كل دروس وتمارين الكورس</li>
+            <li>${icon('check')} تصحيح فوري لكل تمرين</li>
+            <li>${icon('check')} متابعة تقدمك درس بدرس</li>
+            <li>${icon('check')} شهادة إتمام</li>
+          </ul>
+          <a class="btn btn-outline btn-block" href="/courses">اختار كورسك ${icon('arrowLeft')}</a>
+        </article>
+
+        <article class="plan-card is-featured">
+          <span class="plan-badge">الأوفر لو بتدرس أكتر من كورس</span>
+          <h2>الاشتراك الشهري</h2>
+          <p class="muted">دفعة واحدة كل شهر تفتح كل كورسات المنصة لمدة 30 يومًا.</p>
+          <div class="plan-price"><strong>${fmtEGP(plan ? plan.price : 0)}</strong><span>كل شهر</span>${plan && plan.old_price ? h`<s>${fmtEGP(plan.old_price)}</s>` : ''}</div>
+          <ul class="plan-list">
+            <li>${icon('check')} كل الكورسات المنشورة بلا استثناء</li>
+            <li>${icon('check')} 30 يومًا من التفعيل</li>
+            <li>${icon('check')} نفس التمارين والتصحيح والمتابعة</li>
+            <li>${icon('check')} يتجدد بطلب جديد كل شهر</li>
+          </ul>
+          <a class="btn btn-primary btn-block" href="${startHref(plan ? plan.id : 'plan_monthly')}">اطلب الاشتراك الشهري ${icon('arrowLeft')}</a>
+        </article>
+      </div>
+
+      <div class="trial-band">
+        <div>
+          <span class="eyebrow">قبل ما تدفع</span>
+          <h2>جرّب أول درس في أي كورس مجانًا</h2>
+          <p>كل كورس فيه درس أول مفتوح بالكامل — الشرح والتمارين — من غير حساب ولا دفع.</p>
+        </div>
+        <a class="btn btn-gold btn-lg" href="/courses">${icon('play')} شوف الدروس المجانية</a>
+      </div>
+
+      <div class="card mt-24">
+        <div class="card-head"><h2>أسعار الكورسات</h2><span class="muted">${courses.length} كورس</span></div>
+        <table class="table">
+          <thead><tr><th>الكورس</th><th>السنة الدراسية</th><th>الدروس</th><th>السعر</th><th></th></tr></thead>
+          <tbody>
+            ${courses.map((c) => h`
+              <tr>
+                <td><strong>${c.title}</strong></td>
+                <td>${c.grade}</td>
+                <td>${c.lesson_count}</td>
+                <td><span class="price-cell"><strong>${fmtEGP(c.price)}</strong>${c.old_price ? h`<s>${fmtEGP(c.old_price)}</s>` : ''}</span></td>
+                <td><a class="btn btn-outline btn-xs" href="/courses/${c.id}">التفاصيل</a></td>
+              </tr>`)}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2 mt-24">
+        <div class="card">
+          <div class="card-head"><h2>إزاي الاشتراك بيتفعّل؟</h2></div>
+          <ol class="pay-steps">
+            <li><span class="step-num">1</span><div><strong>اطلب الاشتراك</strong><p class="muted">من صفحة الكورس أو من الاشتراك الشهري، واختار وسيلة التحويل.</p></div></li>
+            <li><span class="step-num">2</span><div><strong>حوّل المبلغ وارفع الإيصال</strong><p class="muted">تحويل على فودافون كاش أو إنستاباي أو حساب بنكي، وبعدها ترفع صورة الإيصال ورقم عملية التحويل من صفحة الطلب.</p></div></li>
+            <li><span class="step-num">3</span><div><strong>الأستاذ يفعّل الاشتراك</strong><p class="muted">يراجع الإيصال من لوحة التحكم ويفعّل الكورس، وتلاقيه مفتوح في «كورساتي».</p></div></li>
+          </ol>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>وسائل التحويل</h2><span class="chip chip-soon">الدفع الإلكتروني قريبًا</span></div>
+          <div class="method-list">
+            ${methods.map((m) => h`
+              <div class="method is-disabled">
+                <span class="method-ico">${icon(m.icon)}</span>
+                <div class="method-info"><strong>${m.label}</strong><small>${m.note}</small></div>
+                <span class="method-flag">قريبًا</span>
+              </div>`)}
+          </div>
+          <div class="alert alert-info mt-16">${icon('info')}<span>التحويل اليدوي شغال من أول يوم. ربط الدفع المباشر داخل المنصة محتاج حساب تاجر باسم المدرس (فودافون كاش تجاري أو Paymob / Fawry للبطاقات)، وهو اللي بيتفعّل بعد كده بدون تغيير في المنصة.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+${publicFooter()}`;
+  return doc({ title: 'الأسعار والاشتراك', body });
+}
+
+module.exports = { landing, coursesPage, coursePage, pricingPage, authPage, messagePage, courseCard };

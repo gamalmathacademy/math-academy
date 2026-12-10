@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { URL } = require('url');
 
-const { db, uid, hashPassword, verifyPassword, getSetting, now } = require('./db');
+const { db, uid, hashPassword, verifyPassword, getSetting, setSetting, now, PLAN_ID } = require('./db');
 const P = require('./payments');
 const { escape, raw, h, render, fmtDate, fmtEGP, initials, pct } = require('./ui');
 const pub = require('./views/public');
@@ -16,6 +16,7 @@ const adm = require('./views/admin');
 const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const UPLOAD_DIR = path.join(__dirname, 'uploads');
 const TEACHER_NAME = 'جمال ابو الدهب';
 
 /* ---------------------------------------------------------------- */
@@ -45,13 +46,31 @@ function renderContent(text) {
 function courseRow(id) { return db.prepare('SELECT * FROM courses WHERE id=?').get(id); }
 function lessonRow(id) { return db.prepare('SELECT * FROM lessons WHERE id=?').get(id); }
 
-function coursesWithCounts(stage) {
+function coursesWithCounts(stage, includePlan) {
+  const where = [];
+  const params = [];
+  if (stage) { where.push('c.stage=?'); params.push(stage); }
+  if (!includePlan) where.push('c.id <> ?'), params.push(PLAN_ID);
   const sql = `SELECT c.*,
       (SELECT COUNT(*) FROM lessons l WHERE l.course_id=c.id) AS lesson_count,
       (SELECT COUNT(*) FROM exercises e JOIN lessons l2 ON l2.id=e.lesson_id WHERE l2.course_id=c.id) AS exercise_count,
       (SELECT COUNT(*) FROM enrollments en WHERE en.course_id=c.id AND en.status='active') AS students
-    FROM courses c ${stage ? 'WHERE c.stage=?' : ''} ORDER BY c.position, c.created_at`;
-  return stage ? db.prepare(sql).all(stage) : db.prepare(sql).all();
+    FROM courses c ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.position, c.created_at`;
+  return db.prepare(sql).all(...params);
+}
+
+function planRow() { return db.prepare('SELECT * FROM courses WHERE id=?').get(PLAN_ID); }
+
+/* تقديم إيصال التحويل — للمدرس أو لصاحبه فقط */
+function sendReceipt(res, r) {
+  if (!r || !r.proof_path) return send(res, 404, 'لا يوجد إيصال على الطلب ده');
+  const file = path.join(UPLOAD_DIR, path.basename(r.proof_path));
+  if (!fs.existsSync(file)) return send(res, 404, 'ملف الإيصال غير موجود');
+  const ext = path.extname(file).toLowerCase();
+  const type = ext === '.pdf' ? 'application/pdf' : ext === '.webp' ? 'image/webp' : (ext === '.jpg' || ext === '.jpeg') ? 'image/jpeg' : 'image/png';
+  const data = fs.readFileSync(file);
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': data.length, 'Cache-Control': 'private, no-store' });
+  res.end(data);
 }
 
 function myItems(studentId) {
@@ -201,7 +220,7 @@ GET('/courses/:id', ({ res, user, params }) => {
   const enrolled = user && user.role === 'student' ? isEnrolled(user.id, course.id) : false;
   const request = user && user.role === 'student' ? pendingRequest(user.id, course.id) : null;
   const teacher = { name: TEACHER_NAME, headline: 'مدرس رياضيات — إعدادي وثانوي' };
-  send(res, 200, render(pub.coursePage({ user, course: { ...course, exercise_count }, lessons, enrolled, request, teacher })));
+  send(res, 200, render(pub.coursePage({ user, course: { ...course, exercise_count }, lessons, enrolled, request, teacher, plan: planRow() })));
 });
 
 GET('/preview/:lessonId', ({ res, user, params }) => {
@@ -305,23 +324,39 @@ GET('/app/account', ({ res, user }) => {
   send(res, 200, render(stu.accountPage({ user, stats: studentStats(user.id) })));
 });
 
+/* ---------------- الأسعار والاشتراك ---------------- */
+GET('/pricing', ({ res, user }) => {
+  const courses = coursesWithCounts().filter((c) => c.published);
+  send(res, 200, render(pub.pricingPage({
+    user, courses, plan: planRow(), methods: P.METHODS, paymentsEnabled: P.PAYMENTS_ENABLED,
+    pay: { vodafone: getSetting('vodafone_number'), instapay: getSetting('instapay_handle'), bank: getSetting('bank_account'), phone: getSetting('support_phone') },
+  })));
+});
+
 /* ---------------- الدفع (واجهة جاهزة / غير مفعّلة) ---------------- */
 GET('/checkout/:courseId', ({ res, user, params }) => {
   if (!user) return redirect(res, `/login?next=/checkout/${params.courseId}`);
   if (user.role === 'teacher') return redirect(res, '/admin');
+  const isPlan = params.courseId === PLAN_ID;
   const course = courseRow(params.courseId);
   if (!course) return redirect(res, '/courses');
   if (isEnrolled(user.id, course.id)) return redirect(res, '/app/courses');
   const req0 = pendingRequest(user.id, course.id);
   if (req0) return redirect(res, `/requests/${req0.id}`);
   const lesson_count = db.prepare('SELECT COUNT(*) AS c FROM lessons WHERE course_id=?').get(course.id).c;
-  send(res, 200, render(stu.checkoutPage({ user, course: { ...course, lesson_count }, methods: P.METHODS, paymentsEnabled: P.PAYMENTS_ENABLED })));
+  send(res, 200, render(stu.checkoutPage({
+    user, course: { ...course, lesson_count }, plan: planRow(), isPlan,
+    methods: P.METHODS, paymentsEnabled: P.PAYMENTS_ENABLED,
+    pay: { vodafone: getSetting('vodafone_number'), instapay: getSetting('instapay_handle'), bank: getSetting('bank_account') },
+  })));
 });
 
 POST('/checkout/:courseId', ({ res, user, params, body }) => {
   if (!user) return redirect(res, '/login');
   if (user.role !== 'student') return redirect(res, '/admin');
-  const id = P.createRequest({ studentId: user.id, courseId: params.courseId, method: null });
+  const target = String(body.target || '') === 'monthly' ? PLAN_ID : params.courseId;
+  if (!courseRow(target)) return redirect(res, '/courses');
+  const id = P.createRequest({ studentId: user.id, courseId: target, method: String(body.method || '') || null });
   const note = String(body.note || '').trim();
   if (note) db.prepare('UPDATE enrollment_requests SET note=? WHERE id=?').run(note.slice(0, 500), id);
   redirect(res, `/requests/${id}`);
@@ -332,7 +367,37 @@ GET('/requests/:id', ({ res, user, params }) => {
   const r = db.prepare('SELECT * FROM enrollment_requests WHERE id=? AND student_id=?').get(params.id, user.id);
   if (!r) return redirect(res, '/app');
   const course = courseRow(r.course_id);
-  send(res, 200, render(stu.requestPage({ user, request: r, course, statusAr: P.REQUEST_STATUS_AR[r.status] })));
+  send(res, 200, render(stu.requestPage({
+    user, request: r, course, statusAr: P.REQUEST_STATUS_AR[r.status], methods: P.METHODS,
+    pay: { vodafone: getSetting('vodafone_number'), instapay: getSetting('instapay_handle'), bank: getSetting('bank_account'), phone: getSetting('support_phone') },
+  })));
+});
+
+/* رفع إيصال التحويل على الطلب */
+POST('/requests/:id/proof', ({ res, user, params, body, files }) => {
+  if (!requireStudent(user, res)) return;
+  const r = db.prepare('SELECT * FROM enrollment_requests WHERE id=? AND student_id=?').get(params.id, user.id);
+  if (!r) return redirect(res, '/app');
+  const file = files && files.receipt;
+  let savedName = null;
+  if (file && file.data && file.data.length) {
+    const byType = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'application/pdf': '.pdf' };
+    const ext = byType[file.type] || (path.extname(file.filename || '').toLowerCase() || '.png');
+    if (['.png', '.jpg', '.jpeg', '.webp', '.pdf'].includes(ext)) {
+      fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+      savedName = `receipt_${Date.now()}_${crypto.randomBytes(4).toString('hex')}${ext === '.jpeg' ? '.jpg' : ext}`;
+      fs.writeFileSync(path.join(UPLOAD_DIR, savedName), file.data);
+    }
+  }
+  db.prepare('UPDATE enrollment_requests SET method=?, proof_ref=?, proof_path=?, proof_name=?, proof_at=? WHERE id=?')
+    .run(String(body.method || r.method || '') || null, String(body.ref || '').slice(0, 120) || null,
+      savedName, savedName ? String(file.filename || savedName).slice(0, 120) : null, now(), r.id);
+  redirect(res, `/requests/${r.id}`);
+});
+
+GET('/requests/:id/receipt', ({ res, user, params }) => {
+  if (!requireStudent(user, res)) return;
+  sendReceipt(res, db.prepare('SELECT * FROM enrollment_requests WHERE id=? AND student_id=?').get(params.id, user.id));
 });
 
 /* ---------------- الدرس والتمارين ---------------- */
@@ -609,9 +674,26 @@ POST('/admin/students/:id/enroll', ({ res, user, params, body }) => {
   redirect(res, '/admin/students');
 });
 
+GET('/admin/proofs/:id', ({ res, user, params }) => {
+  if (!requireTeacher(user, res)) return;
+  sendReceipt(res, db.prepare('SELECT * FROM enrollment_requests WHERE id=?').get(params.id));
+});
+
 GET('/admin/pricing', ({ res, user }) => {
   if (!requireTeacher(user, res)) return;
-  send(res, 200, render(adm.pricingPage({ user, courses: coursesWithCounts(), methods: P.METHODS, pending: pendingCount(), paymentsEnabled: P.PAYMENTS_ENABLED })));
+  send(res, 200, render(adm.pricingPage({
+    user, courses: coursesWithCounts(), plan: planRow(), methods: P.METHODS,
+    pending: pendingCount(), paymentsEnabled: P.PAYMENTS_ENABLED,
+    pay: { vodafone: getSetting('vodafone_number'), instapay: getSetting('instapay_handle'), bank: getSetting('bank_account'), phone: getSetting('support_phone') },
+  })));
+});
+
+POST('/admin/settings/payments', ({ res, user, body }) => {
+  if (!requireTeacher(user, res)) return;
+  for (const k of ['vodafone_number', 'instapay_handle', 'bank_account', 'support_phone']) {
+    if (body[k] !== undefined) setSetting(k, String(body[k]).slice(0, 120));
+  }
+  redirect(res, '/admin/pricing');
 });
 
 POST('/admin/pricing/:id', ({ res, user, params, body }) => {
@@ -635,7 +717,55 @@ function parseBody(req, cb) {
   req.on('end', () => {
     const body = {};
     new URLSearchParams(raw).forEach((v, k) => { body[k] = v; });
-    cb(body);
+    cb(body, {});
+  });
+}
+
+/* قراءة نموذج فيه ملف مرفوع (multipart/form-data) بدون أي مكتبات خارجية */
+function parseMultipart(req, cb) {
+  const ct = req.headers['content-type'] || '';
+  const m = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(ct);
+  if (!m) return cb({}, {});
+  const boundary = '--' + (m[1] || m[2]).trim();
+  const chunks = [];
+  let size = 0;
+  const MAX = 8 * 1024 * 1024;
+  req.on('data', (c) => {
+    size += c.length;
+    if (size > MAX) { req.destroy(); return; }
+    chunks.push(c);
+  });
+  req.on('end', () => {
+    const buf = Buffer.concat(chunks);
+    const fields = {};
+    const files = {};
+    let start = buf.indexOf(boundary);
+    while (start !== -1) {
+      start += boundary.length;
+      const mark = buf.slice(start, start + 2).toString();
+      if (mark === '--') break;
+      if (mark === '\r\n') start += 2;
+      const next = buf.indexOf(boundary, start);
+      if (next === -1) break;
+      const part = buf.slice(start, next - 2);
+      const sep = part.indexOf('\r\n\r\n');
+      if (sep !== -1) {
+        const head = part.slice(0, sep).toString('utf8');
+        const data = part.slice(sep + 4);
+        const nameM = /name="([^"]*)"/i.exec(head);
+        const fileM = /filename="([^"]*)"/i.exec(head);
+        const typeM = /Content-Type:\s*([^\r\n]+)/i.exec(head);
+        if (nameM) {
+          if (fileM) {
+            if (data.length) files[nameM[1]] = { filename: fileM[1], type: (typeM ? typeM[1] : '').trim(), data };
+          } else {
+            fields[nameM[1]] = data.toString('utf8').trim();
+          }
+        }
+      }
+      start = next;
+    }
+    cb(fields, files);
   });
 }
 
@@ -648,13 +778,13 @@ const server = http.createServer((req, res) => {
   const segs = pathname.split('/').filter(Boolean);
   const user = currentUser(req);
 
-  const dispatch = (body) => {
+  const dispatch = (body, files) => {
     for (const route of routes) {
       if (route.method !== req.method) continue;
       const params = match(route, segs);
       if (!params) continue;
       try {
-        return route.handler({ req, res, user, params, query: url.searchParams, body });
+        return route.handler({ req, res, user, params, query: url.searchParams, body: body || {}, files: files || {} });
       } catch (err) {
         console.error('route error', pathname, err);
         return send(res, 500, render(pub.messagePage({ user, title: 'حصل خطأ', text: 'جرّب تحديث الصفحة أو ارجع للرئيسية.' })));
@@ -665,9 +795,11 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST') {
     if (!sameOrigin(req)) return send(res, 403, 'طلب غير مسموح');
+    const ct = String(req.headers['content-type'] || '');
+    if (ct.startsWith('multipart/form-data')) return parseMultipart(req, dispatch);
     return parseBody(req, dispatch);
   }
-  dispatch({});
+  dispatch({}, {});
 });
 
 server.listen(PORT, HOST, () => {

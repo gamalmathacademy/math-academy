@@ -200,7 +200,7 @@ form.inline{display:inline}
 .course-foot{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:auto; padding-top:12px; border-top:1px solid var(--line-2)}
 .price{display:flex; align-items:baseline; gap:8px}
 .price strong{font-size:19px; font-weight:900; color:var(--ink)}
-.price s{font-size:12.5px; color:#9aa9bd}
+.price s{font-size:12.5px; color:#9aa9bd; align-self:center}
 .group-head{display:flex; justify-content:space-between; align-items:flex-end; margin:34px 0 18px}
 .group-head h2{font-size:22px}
 .group-head p{margin:2px 0 0; color:var(--muted); font-size:13.5px}
@@ -457,7 +457,7 @@ form.inline{display:inline}
 .buy-card{background:#fff; color:var(--ink); border-radius:var(--r-lg); padding:22px; box-shadow:var(--sh-3); position:sticky; top:96px}
 .buy-price{display:flex; align-items:baseline; gap:10px; margin-bottom:8px}
 .buy-price strong{font-size:30px; font-weight:900; letter-spacing:-1px}
-.buy-price s{color:#9aa9bd; font-size:14px}
+.buy-price s{color:#9aa9bd; font-size:13.5px; align-self:center}
 .buy-note{display:flex; gap:8px; font-size:12.5px; color:var(--warn); background:var(--warn-bg); border-radius:10px; padding:10px 12px; margin:12px 0 16px; line-height:1.7}
 .buy-note .ico{width:15px;height:15px; flex:0 0 auto; margin-top:3px}
 .buy-list{display:grid; gap:9px; margin-top:18px; padding-top:16px; border-top:1px solid var(--line-2)}
@@ -634,6 +634,69 @@ form.inline{display:inline}
 .inline-input{width:92px; padding:7px 9px; border:1px solid var(--line); border-radius:9px; font-family:inherit; font-size:13px; background:#fbfcff}
 .inline-enroll{display:flex; gap:6px; align-items:center}
 .inline-enroll select{padding:6px 9px; border:1px solid var(--line); border-radius:9px; font-family:inherit; font-size:12.5px; background:#fbfcff; max-width:170px}
+
+
+/* ---------------- الأسعار والاشتراك ---------------- */
+.plan-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; align-items:stretch}
+.plan-card{position:relative; background:#fff; border:1px solid var(--line); border-radius:var(--r-lg); padding:26px 24px; box-shadow:var(--sh-1); display:flex; flex-direction:column; gap:6px}
+.plan-card.is-featured{border:2px solid var(--brand-2); box-shadow:var(--sh-2)}
+.plan-card h2{font-size:22px; margin-bottom:2px}
+.plan-badge{position:absolute; top:-13px; inset-inline-start:24px; background:var(--brand-2); color:#fff; font-size:12px; font-weight:800; padding:4px 12px; border-radius:999px}
+.plan-price{display:flex; align-items:baseline; gap:8px; margin:6px 0 10px; flex-wrap:wrap}
+.plan-price strong{font-size:34px; font-weight:900; color:var(--brand); letter-spacing:-1px}
+.plan-price span{font-size:13px; color:var(--muted); font-weight:700}
+.plan-price s{font-size:15px; color:var(--muted)}
+.plan-list{display:grid; gap:8px; margin:4px 0 18px}
+.plan-list li{display:flex; align-items:flex-start; gap:8px; font-size:14px; color:var(--ink-2)}
+.plan-list .ico{width:16px; height:16px; color:var(--ok); margin-top:3px}
+.plan-card .btn{margin-top:auto}
+.trial-band{display:flex; align-items:center; justify-content:space-between; gap:24px; flex-wrap:wrap; margin-top:24px; padding:26px 28px; border-radius:var(--r-lg); background:linear-gradient(120deg,#0c2a63,#123a8a 55%,#1d4ed8); color:#fff}
+.trial-band h2{color:#fff; font-size:22px; margin:2px 0 6px}
+.trial-band p{color:rgba(255,255,255,.82); margin:0; font-size:14px}
+.trial-band .eyebrow{color:var(--gold)}
+.pay-steps{display:grid; gap:14px; margin-top:4px}
+.pay-steps li{display:flex; gap:12px; align-items:flex-start}
+.pay-steps p{margin:2px 0 0; font-size:13px}
+
+/* اختيار نوع الاشتراك في صفحة الدفع */
+.plan-choice{display:grid; gap:12px}
+.choice-card{position:relative; border:1px solid var(--line); border-radius:var(--r); padding:14px 16px; background:#fbfcff; display:grid; gap:2px}
+.choice-card.is-picked{border-color:var(--brand-2); background:#f2f6ff}
+.choice-card strong{font-size:14.5px}
+.choice-card small{color:var(--muted); font-size:12.5px}
+.choice-price{position:absolute; inset-inline-start:16px; top:14px; font-weight:900; color:var(--brand); font-size:15px}
+.choice-card{padding-inline-start:16px; padding-inline-end:96px}
+.choice-actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:6px}
+.choice-actions .btn{flex:1 1 220px}
+.buy-alt{display:flex; align-items:center; gap:6px; justify-content:center; font-size:13px; color:var(--muted); margin:10px 0 0; flex-wrap:wrap}
+.buy-alt .ico{width:15px; height:15px}
+.buy-alt a{font-weight:800}
+.price-cell{display:inline-flex; align-items:baseline; gap:8px; white-space:nowrap}
+.price-cell s{color:var(--muted); font-weight:600; font-size:13px}
+.chip-demo{background:#f1f5fb; color:#5a6b84; border:1px dashed #cdd8e8; margin-top:8px}
+
+/* بيانات التحويل ورفع الإيصال */
+.request-grid{align-items:start}
+.pay-details{display:grid; gap:8px; margin:6px 0 10px}
+.pay-detail{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border:1px solid var(--line); border-radius:var(--r-sm); background:#fbfcff; font-size:13.5px}
+.pay-detail span{display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-weight:700}
+.pay-detail .ico{width:16px; height:16px}
+.pay-detail strong{font-size:14px; letter-spacing:.4px}
+.upload-field input[type=file]{padding:9px 10px; background:#fbfcff; border:1px dashed #c9d5e8; border-radius:var(--r-sm); width:100%; font-family:inherit; font-size:13px}
+.alert-warn{background:var(--warn-bg); color:#7a5207}
+
+@media (max-width:900px){
+  .plan-grid{grid-template-columns:1fr}
+  .trial-band{padding:22px 20px}
+  .trial-band .btn{width:100%; justify-content:center}
+}
+@media (max-width:720px){
+  .plan-price strong{font-size:28px}
+  .choice-card{padding-inline-end:16px}
+  .choice-price{position:static; display:block; margin-top:4px}
+  .choice-actions .btn{flex:1 1 100%}
+  .pay-detail{flex-wrap:wrap}
+}
 
 /* ---------------- استجابة الشاشات ---------------- */
 @media (max-width:1080px){

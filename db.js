@@ -362,4 +362,62 @@ function seed() {
 }
 seed();
 
-module.exports = { db, uid, hashPassword, verifyPassword, getSetting, setSetting, now, daysAgo, DB_PATH, TEACHER };
+/* ------------------------------------------------------------------ */
+/*  ترحيلات خفيفة + محتوى الكورس الحقيقي وخطة الاشتراك الشهري          */
+/* ------------------------------------------------------------------ */
+function addColumn(table, col, def) {
+  try { db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`); } catch (e) { /* العمود موجود بالفعل */ }
+}
+addColumn('courses', 'is_demo', 'INTEGER DEFAULT 0');
+addColumn('enrollment_requests', 'proof_ref', 'TEXT');
+addColumn('enrollment_requests', 'proof_path', 'TEXT');
+addColumn('enrollment_requests', 'proof_name', 'TEXT');
+addColumn('enrollment_requests', 'proof_at', 'TEXT');
+
+const PLAN_ID = 'plan_monthly';
+
+function ensureContent() {
+  const { COURSE, LESSONS } = require('./content/prep3');
+
+  // الكورسات القديمة تفضل معروضة كنماذج تجريبية (محتواها مختصر)
+  db.prepare("UPDATE courses SET is_demo=1 WHERE id IN ('c_1','c_2','c_3','c_4','c_5','c_6')").run();
+
+  const exists = db.prepare('SELECT 1 FROM courses WHERE id=?').get(COURSE.id);
+  if (!exists) {
+    db.prepare(`INSERT INTO courses(id,stage,grade,title,subtitle,description,price,old_price,hours,access_days,color,published,position,created_at,is_demo)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`)
+      .run(COURSE.id, COURSE.stage, COURSE.grade, COURSE.title, COURSE.subtitle, COURSE.description,
+        COURSE.price, COURSE.old_price, COURSE.hours, COURSE.access_days, COURSE.color, 1, -1, now());
+    LESSONS.forEach((l, li) => {
+      const lessonId = `${COURSE.id}_l${li + 1}`;
+      db.prepare(`INSERT INTO lessons(id,course_id,position,title,summary,video_url,content,duration_min,is_free,created_at)
+                  VALUES(?,?,?,?,?,?,?,?,?,?)`)
+        .run(lessonId, COURSE.id, li + 1, l.title, l.summary, '/media/sample-lesson.mp4', l.content, l.min, l.free ? 1 : 0, now());
+      (l.exercises || []).forEach((ex, ei) => {
+        const answer = ex.type === 'mcq' ? ex.options[ex.correct] : ex.answer;
+        db.prepare(`INSERT INTO exercises(id,lesson_id,position,prompt,type,options,answer,explanation,points)
+                    VALUES(?,?,?,?,?,?,?,?,1)`)
+          .run(`${lessonId}_e${ei + 1}`, lessonId, ei + 1, ex.prompt, ex.type,
+            ex.type === 'mcq' ? JSON.stringify(ex.options) : null, answer, ex.explanation || null);
+      });
+    });
+  }
+
+  if (!db.prepare('SELECT 1 FROM courses WHERE id=?').get(PLAN_ID)) {
+    db.prepare(`INSERT INTO courses(id,stage,grade,title,subtitle,description,price,old_price,hours,access_days,color,published,position,created_at,is_demo)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`)
+      .run(PLAN_ID, 'كل المراحل', 'كل الصفوف', 'الاشتراك الشهري — كل الكورسات',
+        'دفعة واحدة كل شهر تفتح كل كورسات المنصة',
+        'اشتراك شهري يفتح كل الكورسات والدروس المنشورة لمدة 30 يومًا من التفعيل، ويتجدد بطلب جديد كل شهر.',
+        400, 500, 0, 30, '#123a8a', 0, 99, now());
+  }
+
+  // بيانات استقبال التحويلات — المدرس يعدّلها من صفحة «الأسعار والاشتراكات»
+  if (!getSetting('support_phone')) setSetting('support_phone', '0100 123 4567');
+  if (!getSetting('vodafone_number')) setSetting('vodafone_number', '0100 123 4567');
+  if (!getSetting('instapay_handle')) setSetting('instapay_handle', 'gamal.math@instapay');
+  if (!getSetting('bank_account')) setSetting('bank_account', 'بنك مصر — 1234567890123456');
+}
+ensureContent();
+
+module.exports = { db, uid, hashPassword, verifyPassword, getSetting, setSetting, now, daysAgo, DB_PATH, TEACHER, PLAN_ID };

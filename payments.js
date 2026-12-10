@@ -13,7 +13,7 @@
      بقية الكود.
 */
 
-const { db, uid, now } = require('./db');
+const { db, uid, now, PLAN_ID } = require('./db');
 
 const PAYMENTS_ENABLED = process.env.PAYMENTS_ENABLED === 'true';
 
@@ -79,6 +79,21 @@ function approveRequest(requestId, { decidedBy }) {
   const course = db.prepare('SELECT * FROM courses WHERE id=?').get(r.course_id);
   db.prepare("UPDATE enrollment_requests SET status='approved', decided_at=?, decided_by=? WHERE id=?")
     .run(now(), decidedBy, requestId);
+
+  /* اشتراك شهري: يفتح كل الكورسات المنشورة لمدة 30 يومًا */
+  if (r.course_id === PLAN_ID) {
+    const days = (course && course.access_days) || 30;
+    const exp = new Date(Date.now() + days * 86400000).toISOString();
+    const list = db.prepare("SELECT id FROM courses WHERE published=1 AND id<>?").all(PLAN_ID);
+    for (const c of list) {
+      const ex = db.prepare('SELECT * FROM enrollments WHERE student_id=? AND course_id=?').get(r.student_id, c.id);
+      if (ex) db.prepare("UPDATE enrollments SET status='active', granted_at=?, expires_at=? WHERE id=?").run(now(), exp, ex.id);
+      else db.prepare('INSERT INTO enrollments(id,student_id,course_id,status,source,granted_at,expires_at) VALUES(?,?,?,?,?,?,?)')
+        .run(uid('en'), r.student_id, c.id, 'active', 'plan', now(), exp);
+    }
+    return r;
+  }
+
   const existing = db.prepare('SELECT * FROM enrollments WHERE student_id=? AND course_id=?').get(r.student_id, r.course_id);
   if (existing) {
     db.prepare("UPDATE enrollments SET status='active', granted_at=? WHERE id=?").run(now(), existing.id);

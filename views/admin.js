@@ -34,7 +34,7 @@ function dashboard({ user, kpis, requests, courses, activity, pending }) {
         ${requests.map((r) => h`
           <tr>
             <td><div class="who"><span class="avatar avatar-xs" style="background:${r.color}">${r.initials}</span>${r.student_name}</div></td>
-            <td>${r.course_title}</td>
+            <td>${r.course_title}${r.proof_at ? h`<a class="chip chip-ok" href="/admin/proofs/${r.id}">${icon('eye')} إيصال</a>` : ''}</td>
             <td class="muted">${fmtDate(r.created_at)}</td>
             <td class="actions">
               <form method="post" action="/admin/requests/${r.id}/approve"><button class="btn btn-ok btn-xs">${icon('check')} تفعيل</button></form>
@@ -106,8 +106,8 @@ function requestsPage({ user, rows, filter, counts, pending }) {
         <tr>
           <td><div class="who"><span class="avatar avatar-xs" style="background:${r.color}">${r.initials}</span><div><strong>${r.student_name}</strong><small class="muted block">${r.student_phone}</small></div></div></td>
           <td><strong>${r.course_title}</strong><small class="muted block">${r.course_grade}</small></td>
-          <td>${r.method_label}</td>
-          <td class="clip muted">${r.note || '—'}</td>
+          <td>${r.method_label}${r.proof_at ? h`<a class="chip chip-ok" href="/admin/proofs/${r.id}">${icon('eye')} الإيصال</a>` : h`<span class="muted small">مفيش إيصال</span>`}</td>
+          <td class="clip muted">${r.note || '—'}${r.proof_ref ? h`<small class="block">رقم العملية: ${r.proof_ref}</small>` : ''}</td>
           <td class="muted">${fmtDate(r.created_at)}</td>
           <td>${r.status === 'requested' ? h`<span class="chip chip-warn">بانتظار القرار</span>` : r.status === 'approved' ? h`<span class="chip chip-ok">مفعّل</span>` : h`<span class="chip chip-bad">مرفوض</span>`}</td>
           <td class="actions">
@@ -302,16 +302,42 @@ function studentsPage({ user, students, courses, pending }) {
 }
 
 /* ------------------------- الأسعار والاشتراكات ------------------------- */
-function pricingPage({ user, courses, methods, pending, paymentsEnabled }) {
+function pricingPage({ user, courses, plan, methods, pending, paymentsEnabled, pay }) {
   const content = h`
-<div class="card">
-  <div class="card-head"><h2>أسعار الكورسات</h2><span class="chip chip-soon">الدفع غير مربوط</span></div>
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2>الاشتراك الشهري</h2><span class="chip chip-ok">مفعّل للبيع</span></div>
+    <p class="muted small">دفعة واحدة كل شهر تفتح كل الكورسات المنشورة. السعر ده اللي بيظهر للطالب في صفحة الأسعار.</p>
+    <form method="post" action="/admin/pricing/${plan.id}" class="stack mt-8">
+      <div class="field-row">
+        <label class="field"><span>سعر الشهر (ج.م)</span><input name="price" type="number" min="0" value="${plan.price}"></label>
+        <label class="field"><span>قبل الخصم</span><input name="old_price" type="number" min="0" value="${plan.old_price ?? ''}"></label>
+      </div>
+      <label class="field"><span>مدة الاشتراك (يوم)</span><input name="access_days" type="number" min="1" value="${plan.access_days}"></label>
+      <button class="btn btn-primary btn-block">${icon('check')} حفظ سعر الاشتراك الشهري</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>بيانات استقبال التحويلات</h2><span class="muted">تظهر للطالب في صفحة الطلب</span></div>
+    <form method="post" action="/admin/settings/payments" class="stack">
+      <label class="field"><span>رقم فودافون كاش</span><input name="vodafone_number" value="${pay.vodafone}" placeholder="01xxxxxxxxx"></label>
+      <label class="field"><span>معرّف إنستاباي (IPA)</span><input name="instapay_handle" value="${pay.instapay}" placeholder="name@instapay"></label>
+      <label class="field"><span>الحساب البنكي</span><input name="bank_account" value="${pay.bank}" placeholder="اسم البنك — رقم الحساب"></label>
+      <label class="field"><span>رقم المدرس للتواصل</span><input name="support_phone" value="${pay.phone}" placeholder="01xxxxxxxxx"></label>
+      <button class="btn btn-primary btn-block">${icon('check')} حفظ بيانات التحويل</button>
+    </form>
+  </div>
+</div>
+
+<div class="card mt-24">
+  <div class="card-head"><h2>أسعار الكورسات</h2><span class="muted">${courses.length} كورس — التعديل بيظهر للطالب فورًا</span></div>
   <table class="table">
     <thead><tr><th>الكورس</th><th>السعر</th><th>قبل الخصم</th><th>مدة الوصول</th><th></th></tr></thead>
     <tbody>
       ${courses.map((c) => h`
         <tr>
-          <td><strong>${c.title}</strong><small class="muted block">${c.grade}</small></td>
+          <td><strong>${c.title}</strong><small class="muted block">${c.grade}${c.is_demo ? ' · نموذج تجريبي' : ''}</small></td>
           <td><input class="inline-input" name="price" form="f-${c.id}" type="number" min="0" value="${c.price}"></td>
           <td><input class="inline-input" name="old_price" form="f-${c.id}" type="number" min="0" value="${c.old_price ?? ''}"></td>
           <td><input class="inline-input" name="access_days" form="f-${c.id}" type="number" min="1" value="${c.access_days}"> يوم</td>
@@ -323,7 +349,7 @@ function pricingPage({ user, courses, methods, pending, paymentsEnabled }) {
 
 <div class="grid-2 mt-24">
   <div class="card">
-    <div class="card-head"><h2>وسائل الدفع</h2><span class="muted">جاهزة في الواجهة — غير مفعّلة</span></div>
+    <div class="card-head"><h2>وسائل الدفع</h2><span class="muted">جاهزة في الواجهة — الدفع المباشر غير مربوط</span></div>
     <div class="method-list">
       ${methods.map((m) => h`
         <div class="method is-disabled">
@@ -332,25 +358,21 @@ function pricingPage({ user, courses, methods, pending, paymentsEnabled }) {
           <span class="method-flag">قريبًا</span>
         </div>`)}
     </div>
-    <div class="alert alert-info mt-16">${icon('info')}<span>تفعيل الدفع محتاج حساب تاجر باسم المدرس، وبعدها يتم ربط البوابة وتتحول خطوة الدفع من «طلب اشتراك» لدفع فوري.</span></div>
+    <div class="alert alert-info mt-16">${icon('info')}<span>التحويل اليدوي شغال الآن: الطالب يحوّل على فودافون كاش / إنستاباي / البنك، يرفع الإيصال، وإنت تفعّل من صفحة «طلبات الاشتراك». تفعيل الدفع المباشر محتاج حساب تاجر باسم المدرس (فودافون كاش تجاري أو Paymob / Fawry للبطاقات).</span></div>
   </div>
   <div class="card">
-    <div class="card-head"><h2>خطة الاشتراك</h2></div>
-    <div class="soon-box">
-      <span class="soon-ico">${icon('money')}</span>
-      <div>
-        <strong>${paymentsEnabled ? 'الدفع مفعّل' : 'الدفع الإلكتروني غير مفعّل'}</strong>
-        <p class="muted">الاشتراك حاليًا: الطالب يبعت طلب، وإنت بتفعّله من صفحة «طلبات الاشتراك». مفيش أي مبالغ بتتحصل من داخل المنصة.</p>
-      </div>
-    </div>
+    <div class="card-head"><h2>حالة الاشتراكات</h2></div>
     <dl class="kv">
-      <dt>نظام البيع</dt><dd>اشتراك لكل كورس على حدة</dd>
-      <dt>مدة الوصول</dt><dd>${courses[0] ? courses[0].access_days : 180} يوم من التفعيل (قابلة للتعديل لكل كورس)</dd>
-      <dt>بوابة الدفع</dt><dd>غير مربوطة</dd>
+      <dt>نظام البيع</dt><dd>كورس واحد + اشتراك شهري</dd>
+      <dt>سعر الكورس</dt><dd>يبدأ من ${fmtEGP(Math.min.apply(null, courses.map((c) => c.price)))}</dd>
+      <dt>الاشتراك الشهري</dt><dd>${fmtEGP(plan.price)} / 30 يومًا</dd>
+      <dt>الدفع المباشر</dt><dd>${paymentsEnabled ? 'مفعّل' : 'غير مربوط'}</dd>
+      <dt>طلبات بانتظار قرارك</dt><dd>${pending}</dd>
     </dl>
+    <a class="btn btn-outline btn-block mt-16" href="/admin/requests">${icon('users')} راجع طلبات الاشتراك</a>
   </div>
 </div>`;
-  return adminShell({ user, title: 'الأسعار والاشتراكات', subtitle: 'حدّد سعر كل كورس ومدة الوصول، وتابع حالة وسائل الدفع.', active: 'pricing', content, pending });
+  return adminShell({ user, title: 'الأسعار والاشتراكات', subtitle: 'أسعار الكورسات والاشتراك الشهري وبيانات التحويل — كلها قابلة للتعديل من هنا.', active: 'pricing', content, pending });
 }
 
 module.exports = { dashboard, requestsPage, coursesPage, courseEditor, lessonEditor, studentsPage, pricingPage };
